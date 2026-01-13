@@ -1,0 +1,51 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: biblio
+      MYSQL_USER: biblio
+      MYSQL_PASSWORD: biblio
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./demo
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: biblio
+      DB_USER: biblio
+      DB_PASSWORD: biblio
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - book_uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./biblioApp
+    environment:
+      PORT: 4000
+      API_URL: http://backend:8080
+    depends_on:
+      - backend
+    ports:
+      - "4000:4000"
+
+volumes:
+  mysql_data:
+    driver: local
+  book_uploads:
+    driver: local
